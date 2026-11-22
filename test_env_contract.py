@@ -134,6 +134,29 @@ class EnvContractTests(unittest.TestCase):
         self.assertFalse(result['ok'])
         self.assertEqual(result['findings'][0]['kind'], 'empty_contract')
 
+    def test_cli_template_only_without_env_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            template = Path(directory) / '.env.example'
+            command = [sys.executable, str(Path(__file__).with_name('env_contract.py').resolve()),
+                       '--template-only', '--json', '--optional', 'PORT']
+            template.write_text('PORT=\n', encoding='utf-8')
+            result = subprocess.run(command, cwd=directory, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout),
+                             {'ok': True, 'expected_keys': 1, 'actual_keys': 0, 'findings': []})
+
+            template.write_text('PORT=\nPORT=synthetic-private-value\n', encoding='utf-8')
+            result = subprocess.run(command, cwd=directory, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(json.loads(result.stdout)['findings'], [
+                {'kind': 'duplicate', 'key': 'PORT', 'line': 2, 'first_line': 1, 'source': 'example'},
+            ])
+            self.assertNotIn('synthetic-private-value', result.stdout)
+            for arguments in (['--strict'], ['--env', '.env']):
+                result = subprocess.run(command + arguments, cwd=directory,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+
     def test_matching_contract(self):
         self.assertTrue(check('A=\nB=example', 'export A=one\nB="two" # comment')['ok'])
 

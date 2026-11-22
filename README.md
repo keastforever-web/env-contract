@@ -35,7 +35,18 @@ Current kinds are `missing`, `empty`, `extra`, `duplicate`, `invalid_line`, `inv
 
 ## CI integration
 
-Run the check after your CI job has provisioned its temporary environment file:
+Check the template in pull requests before any environment file is provisioned:
+
+```sh
+python env_contract.py --template-only --json
+```
+
+This mode catches malformed lines, duplicate keys, an empty template, and misspelled
+optional keys. It reads only the example file, and its JSON report has an
+`actual_keys` count of 0. It cannot be combined with `--env` or `--strict`.
+Python callers can use `check(example)`.
+
+Run the full check after your CI job has provisioned its temporary environment file:
 
 ```yaml
 - name: Validate environment contract
