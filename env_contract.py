@@ -2,6 +2,7 @@
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 ASSIGNMENT = re.compile(r'^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$')
@@ -81,7 +82,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--example', default='.env.example')
     source = parser.add_mutually_exclusive_group()
-    source.add_argument('--env', default='.env', help='actual environment file (default: .env)')
+    source.add_argument('--env', default='.env', help='UTF-8 environment file or - for stdin (default: .env)')
     source.add_argument('--template-only', action='store_true',
                         help='validate the example without reading an environment file')
     parser.add_argument('--strict', action='store_true', help='also reject keys absent from the example')
@@ -93,11 +94,16 @@ def main(argv=None):
         parser.error('--strict requires an actual environment file')
     try:
         example = Path(args.example).read_text(encoding='utf-8-sig')
-        actual = None if args.template_only else Path(args.env).read_text(encoding='utf-8-sig')
+        if args.template_only:
+            actual = None
+        elif args.env == '-':
+            actual = sys.stdin.buffer.read().decode('utf-8-sig')
+        else:
+            actual = Path(args.env).read_text(encoding='utf-8-sig')
         result = check(example, actual, args.strict, args.optional)
     except (OSError, UnicodeError):
         # Do not include exception text: it can include private paths or file bytes.
-        parser.exit(2, 'env-contract: could not read input files as UTF-8\n')
+        parser.exit(2, 'env-contract: could not read input as UTF-8\n')
     except ValueError:
         parser.exit(2, 'env-contract: optional keys must exist in the example\n')
     if args.json:

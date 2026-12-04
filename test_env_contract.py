@@ -201,5 +201,25 @@ class EnvContractTests(unittest.TestCase):
             self.assertNotIn('secret-value', output.getvalue())
 
 
+    def test_cli_checks_utf8_dotenv_from_stdin_without_echoing_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            example = Path(directory) / '.env.example'
+            example.write_text('APP_NAME=\n', encoding='utf-8')
+            command = [sys.executable, str(Path(__file__).with_name('env_contract.py')),
+                       '--example', str(example), '--env', '-', '--json']
+            supplied = 'APP_NAME=\u6d4b\u8bd5-private'
+            ok = subprocess.run(command, input=supplied.encode('utf-8-sig'), capture_output=True)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertTrue(json.loads(ok.stdout)['ok'])
+            missing = subprocess.run(command, input=b'OTHER=private', capture_output=True)
+            self.assertEqual(missing.returncode, 1, missing.stderr)
+            self.assertEqual(json.loads(missing.stdout)['findings'][0]['key'], 'APP_NAME')
+            invalid = subprocess.run(command, input=b'private\xff', capture_output=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertFalse(invalid.stdout)
+            for result in (ok, missing, invalid):
+                self.assertNotIn(b'private', result.stdout + result.stderr)
+
+
 if __name__ == '__main__':
     unittest.main()

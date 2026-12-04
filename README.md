@@ -53,6 +53,17 @@ Run the full check after your CI job has provisioned its temporary environment f
   run: python env_contract.py --example .env.example --env .env.ci --strict --json
 ```
 
+Use `--env -` to stream UTF-8 dotenv content from a trusted generator without
+creating an intermediate environment file:
+
+```sh
+generate-ci-dotenv | python env_contract.py --env - --strict --json
+```
+
+Replace `generate-ci-dotenv` with your configuration generator. Use your CI
+shell's pipeline failure handling (such as Bash's `set -o pipefail`) so the
+generator's exit status also counts. The example still comes from a file.
+
 Keep `.env.ci` out of version control if it contains credentials. This command does not load secrets into the process or verify that credentials work. Findings exit 1 and stop a normal CI step; unreadable files or misspelled optional keys exit 2. An optional key must still be declared in `.env.example`:
 
 ```sh
